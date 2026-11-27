@@ -1,11 +1,12 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 // Fixed (un-hashed) file names so PHP views can reference them at any base path.
 // Output is committed to public/build so XAMPP users don't need Node.
 export default defineConfig({
-  plugins: [vue(), tailwindcss()],
+  plugins: [vue(), react(), tailwindcss()],
   base: './',
   build: {
     outDir: 'public/build',

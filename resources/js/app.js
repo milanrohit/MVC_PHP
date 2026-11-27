@@ -4,14 +4,28 @@ import { mountIslands } from './bridge.js';
 
 const csrf = $('meta[name="csrf-token"]').attr('content');
 const baseUrl = ($('meta[name="base-url"]').attr('content') || '/').replace(/\/$/, '');
-window.APP = { csrf, baseUrl, url: (p) => baseUrl + '/' + String(p).replace(/^\//, '') };
+
+window.APP = {
+  csrf,
+  baseUrl,
+  url: (p) => `${baseUrl}/${String(p).replace(/^\//, '')}`,
+};
 
 // Every AJAX call carries the CSRF header automatically
-$.ajaxSetup({ headers: { 'X-CSRF-TOKEN': csrf, Accept: 'application/json' } });
+$.ajaxSetup({
+  headers: {
+    'X-CSRF-TOKEN': csrf,
+    Accept: 'application/json',
+  },
+});
 
 function renderUsers(users) {
   const $list = $('#user-list').empty();
-  if (!users.length) return $list.append('<li class="py-2 text-slate-400">No users yet.</li>');
+  if (!users.length) {
+    $list.append('<li class="py-2 text-slate-400">No users yet.</li>');
+    return;
+  }
+
   users.forEach((u) => {
     $list.append(
       $('<li class="flex justify-between py-2">')
@@ -22,13 +36,23 @@ function renderUsers(users) {
 }
 
 function loadUsers() {
-  $.getJSON(APP.url('api/users'))
+  $.getJSON(window.APP.url('api/users'))
     .done(renderUsers)
-    .fail(() => $('#user-list').html('<li class="py-2 text-slate-400">Database not reachable (run migrations).</li>'));
+    .fail(() => {
+      $('#user-list').html(
+        '<li class="py-2 text-slate-400">Database not reachable (run migrations).</li>'
+      );
+    });
 }
 
 $(function () {
   mountIslands();
+
+  if (document.querySelector('[data-react]')) {
+    import('./react-islands.jsx')
+      .then((m) => m.mountReactIslands())
+      .catch((error) => console.error('Failed to load React islands.', error));
+  }
 
   if ($('#user-form').length) {
     loadUsers();
@@ -36,13 +60,20 @@ $(function () {
       e.preventDefault();
       const $err = $('#user-error').addClass('hidden');
       $.ajax({
-        url: APP.url('api/users'),
+        url: window.APP.url('api/users'),
         method: 'POST',
         contentType: 'application/json',
         data: JSON.stringify(Object.fromEntries(new FormData(this))),
       })
-        .done(() => { this.reset(); loadUsers(); })
-        .fail((xhr) => $err.text(xhr.responseJSON?.error || 'Something went wrong').removeClass('hidden'));
+        .done(() => {
+          this.reset();
+          loadUsers();
+        })
+        .fail((xhr) => {
+          $err
+            .text(xhr.responseJSON?.error || 'Something went wrong')
+            .removeClass('hidden');
+        });
     });
   }
 });
