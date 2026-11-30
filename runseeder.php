@@ -167,18 +167,23 @@ function runDatabaseSeeder(): void
         echo "  \033[32m✔\033[0m \033[37mInserted order details and calculated header totals successfully.\033[0m" . PHP_EOL;
         echo PHP_EOL . "\033[42m\033[30m SUCCESS \033[0m All database tables are seeded precisely using schema column mappings." . PHP_EOL . PHP_EOL;
 
-} catch (\PDOException $e) {
-    if (isset($pdo) && $pdo->inTransaction()) {
-        $pdo->rollBack();
+    } catch (\PDOException $e) {
+        if ($pdo !== null && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        if ($pdo !== null) {
+            $pdo->exec($setFkCheck1);
+        }
+        echo PHP_EOL . "\033[41m\033[37m ERROR \033[0m Docker DB Connection/Query Failure: " . $e->getMessage() . PHP_EOL . PHP_EOL;
+        exit(1);
+    } catch (\Throwable $e) {
+        if ($pdo !== null && $pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        if ($pdo !== null) {
+            $pdo->exec($setFkCheck1);
+        }
+        echo PHP_EOL . "\033[41m\033[37m ERROR \033[0m Fatal Processing Error: " . $e->getMessage() . PHP_EOL . PHP_EOL;
+        exit(1);
     }
-    $pdo->exec($set_frk_chk .'= 1;');
-    echo PHP_EOL . "\033[41m\033[37m ERROR \033[0m Docker DB Connection/Query Failure: " . $e->getMessage() . PHP_EOL . PHP_EOL;
-    exit(1);
-} catch (\Throwable $e) {
-    if (isset($pdo) && $pdo->inTransaction()) {
-        $pdo->rollBack();
-    }
-    $pdo->exec($set_frk_chk .'= 1;');
-    echo PHP_EOL . "\033[41m\033[37m ERROR \033[0m Fatal Processing Error: " . $e->getMessage() . PHP_EOL . PHP_EOL;
-    exit(1);
 }
