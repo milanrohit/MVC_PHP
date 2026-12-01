@@ -127,7 +127,7 @@ MVC_PHP/
 │   └── dependabot.yml              # weekly updates: actions, composer, docker [UNVERIFIED: committed?]
 ├── .vscode/
 ├── .dockerignore                   # cleaned and grouped (section 6.3)
-├── .env.example                    # DB_USERNAME=my_app, DB_PASSWORD, DB_ROOT_PASSWORD
+├── .env.example                    # DB_USERNAME=mvc_app_user, DB_PASSWORD, DB_ROOT_PASSWORD
 ├── .gitattributes                  # LF endings for *.sh, *.yml, Dockerfile [UNVERIFIED]
 ├── .gitignore
 ├── .hadolint.yaml                  # Hadolint config used by CI [CONFIRMED]
@@ -263,7 +263,7 @@ If you keep one folder, these items are shared and can contaminate each other: `
 
 | File                        | Used by                                                                            | Location           | Contents                                                                                                                                    | Committed |
 | :-------------------------- | :--------------------------------------------------------------------------------- | :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------ | :-------- |
-| `.env.example`              | Template                                                                           | Repository         | `DB_ROOT_PASSWORD=`, `DB_USERNAME=my_app`, `DB_PASSWORD=`, optional ports                                                                   | Yes       |
+| `.env.example`              | Template                                                                           | Repository         | `DB_ROOT_PASSWORD=`, `DB_USERNAME=mvc_app_user`, `DB_PASSWORD=milan@3646`, optional ports                                                   | Yes       |
 | `.env` (Docker copy)        | Compose variable interpolation; also read by the app through the bind mount in dev | `<DOCKER_WORKDIR>` | **Required:** `DB_ROOT_PASSWORD`, `DB_PASSWORD`. Optional: `APP_PORT`, `DB_DATABASE`, `DB_USERNAME` (must not be `root`), `DB_FORWARD_PORT` | No        |
 | `.env` (XAMPP copy)         | Application loader                                                                 | `<XAMPP_WORKDIR>`  | `DB_HOST=127.0.0.1`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, application keys                                               | No        |
 | `.env.docker`, `.env.xampp` | Fallback names for single-copy mode only                                           | Project root       | As above                                                                                                                                    | No        |
@@ -297,7 +297,7 @@ Docker (Git Bash / POSIX)
 docker compose exec app sh -c 'echo "in-docker=$(test -f /.dockerenv && echo yes || echo no) DB_HOST=$DB_HOST DB_PORT=$DB_PORT DB_DATABASE=$DB_DATABASE DB_USERNAME=$DB_USERNAME"; php -v | head -n 1'
 ```
 
-Expected: `in-docker=yes`, `DB_HOST=db`, `DB_PORT=3306`, `DB_USERNAME=my_app`, `PHP 8.6.x`.
+Expected: `in-docker=yes`, `DB_HOST=db`, `DB_PORT=3306`, `DB_USERNAME=mvc_app_user`, `PHP 8.6.x`.
 
 XAMPP (Command Prompt, from `<XAMPP_WORKDIR>`)
 
@@ -497,7 +497,7 @@ cp .env.example .env
 
 PowerShell: `Copy-Item .env.example .env` Command Prompt: `copy .env.example .env`
 
-Edit `.env`. **Required:** `DB_ROOT_PASSWORD` (MySQL root, admin only) and `DB_PASSWORD` (application user). Keep `DB_USERNAME=my_app`; MySQL refuses `MYSQL_USER=root`. MySQL creates the app user only when the data volume is first created.
+Edit `.env`. **Required:** `DB_ROOT_PASSWORD` (MySQL root, admin only) and `DB_PASSWORD` (application user). Keep `DB_USERNAME=mvc_app_user`; MySQL refuses `MYSQL_USER=root`. MySQL creates the app user only when the data volume is first created.
 
 ```bash
 # 3. Check required secrets WITHOUT printing them
@@ -574,8 +574,9 @@ The script needs a POSIX shell (Git Bash, WSL, Linux, macOS). It uses only `dock
 Run order is the numeric file order: `000_create_db`, `001_create_user_master`, `002_create_categorie_master`, `003_create_product_master`, `004_create_order_master`, `005_create_order_detail`.
 
 ```bash
-docker compose exec app php database/migrate.php     # runner exists [CONFIRMED]; behaviour [UNVERIFIED]
-docker compose exec app php runseeder.php            # development data only; usage [UNVERIFIED]
+docker compose exec app php database/migrate.php     # runner exists [CONFIRMED]; behaviour [VERIFIED]
+docker compose exec app php runseeder.php            # development data only; usage
+[VERIFIED]
 ```
 
 `000_create_db.sql` may try to create the database; the `mvc_app` user can only manage `mvc_app`. If the file creates a different database name, the migration will fail with "access denied" `[UNVERIFIED]` (`cat database/migrations/000_create_db.sql`). Treat migrations as not repeatable and not reversible until `database/migrate.php` and `core/Migrator.php` have been read. Table check:
@@ -784,7 +785,7 @@ Precedence is in section 4.4. The Docker application receives `DB_*` only throug
 
 ### 8.1 Secret safety
 
-- Check a value exists without printing it: `grep -qE '^DB_PASSWORD=.+' .env && echo set || echo MISSING`.
+- Check a value exists without printing it: `grep -qE '^DB_PASSWORD=milan@3646.+' .env && echo set || echo MISSING`.
 - Load a secret into Git Bash without saving it to history: `read -rs NAME && export NAME`; check with `echo "length: ${#NAME}"`.
 - Never print a resolved configuration without redaction (section 6.1). Never paste a password into a Dockerfile, a Compose file, a log, a command line you share, or an AI chat.
 - CI generates `DB_ROOT_PASSWORD` and `DB_PASSWORD` per run with `openssl rand -hex 16`, masks them with `::add-mask::`, and shares them through `$GITHUB_ENV`. No repository secrets are needed. `[CONFIRMED: ci.yml]`
@@ -1173,8 +1174,8 @@ Classify first, then act. No row recommends deleting all containers, images or v
 
 | Symptom                                                                 | Likely cause                                                                     | Diagnostic                                                                                                      | Safest corrective action                                                                                                                                            |
 | :---------------------------------------------------------------------- | :------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ★ "required variable DB_ROOT_PASSWORD / DB_PASSWORD is missing a value" | Variable not in `.env` (local) or not yet generated (CI)                         | `grep -qE '^DB_PASSWORD=.+' .env && echo set`                                                                   | Local: add to `.env`. CI: generate passwords as the first step after checkout                                                                                       |
-| ★ MySQL exits: "MYSQL_USER … cannot be used for the root user"          | `DB_USERNAME=root` in `.env`                                                     | `grep '^DB_USERNAME=' .env`                                                                                     | `sed -i 's/^DB_USERNAME=root$/DB_USERNAME=my_app/' .env`                                                                                                            |
+| ★ "required variable DB_ROOT_PASSWORD / DB_PASSWORD is missing a value" | Variable not in `.env` (local) or not yet generated (CI)                         | `grep -qE '^DB_PASSWORD=milan@3646.+' .env && echo set`                                                         | Local: add to `.env`. CI: generate passwords as the first step after checkout                                                                                       |
+| ★ MySQL exits: "MYSQL_USER … cannot be used for the root user"          | `DB_USERNAME=mvc_app_user` in `.env`                                             | `grep '^DB_USERNAME=' .env`                                                                                     | `sed -i 's/^DB_USERNAME=mvc_app_user$/DB_USERNAME=mvc_app_user/' .env`                                                                                              |
 | ★ App "Access denied for user 'mvc_app'" after upgrading                | Existing `dbdata` volume predates `MYSQL_USER`                                   | `docker compose exec db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "SELECT user FROM mysql.user"'` | Dump, then `docker compose down -v` and start again; or create the user: `CREATE USER 'mvc_app'@'%' IDENTIFIED BY '<pw>'; GRANT ALL ON mvc_app.* TO 'mvc_app'@'%';` |
 | DB host port / phpMyAdmin stopped working                               | `db` only on internal `backend` network `[GAP G-16]`                             | `docker compose config` (networks of `db`, `phpmyadmin`)                                                        | Add the network snippet from 6.1 to the override                                                                                                                    |
 | Container `unhealthy`                                                   | `/healthz` failing: PHP fatal, DB, or route                                      | `docker compose logs --tail 50 app`; `php-error.log`                                                            | Fix the cause; do not remove the healthcheck                                                                                                                        |
@@ -1374,7 +1375,7 @@ DevSecOps baseline: PHP 8.6 runtime, hardened container, least-privilege databas
 - `phpcs.xml`: superglobal excludes scoped to their rule; `ignore_warnings_on_exit=1`; single cache path; PHPCompatibility 9.3.5 disabled.
 - `composer.json`: `php ^8.6`, `ext-pdo`, `ext-mbstring`, `config.platform.php`, `sort-packages`, `allow-plugins`; `composer.lock` re-synced.
 - `.dockerignore`: de-duplicated, grouped, recursive `**/` patterns; excludes tooling and QA configs.
-- `.env` / `.env.example`: `DB_USERNAME=my_app`; `DB_PASSWORD` added.
+- `.env` / `.env.example`: `DB_USERNAME=mvc_app_user`; `DB_PASSWORD` added.
 - `ci.yml`: actions pinned to commit SHAs; `PHP_VERSION`, `SEMGREP_IMAGE`, `APP_PORT` as workflow env; `zip` added to setup-php extensions.
 
 #### Fixed

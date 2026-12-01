@@ -28,5 +28,8 @@ services:
     environment:
       PMA_HOST: db
       PMA_PORT: 3306
+    networks:
+      - frontend
+      - backend
     depends_on:
       - db
